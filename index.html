@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>法人営業AIエージェント デモ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF2F4; --surface:#FFFFFF; --sunk:#E3E9EC; --ink:#16233B; --muted:#5B6878; --line:#CDD6DC;
+  --teal:#0E7C86; --teal-soft:#D5ECEE; --gold:#A67A1E; --gold-soft:#F4E9CF; --red:#B4443A; --red-soft:#F5DEDB;
+  --focus:#0E7C86;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F1724; --surface:#172234; --sunk:#111B2A; --ink:#E6ECF2; --muted:#9AA8B8; --line:#2A3A50;
+    --teal:#4CC2CB; --teal-soft:#123A40; --gold:#E0B456; --gold-soft:#3A3018; --red:#EE8A80; --red-soft:#3D2020;
+    --focus:#4CC2CB;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F1724; --surface:#172234; --sunk:#111B2A; --ink:#E6ECF2; --muted:#9AA8B8; --line:#2A3A50;
+  --teal:#4CC2CB; --teal-soft:#123A40; --gold:#E0B456; --gold-soft:#3A3018; --red:#EE8A80; --red-soft:#3D2020;
+  --focus:#4CC2CB;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",system-ui,sans-serif;
+  font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:28px}
+header.top h1{margin:0;font-size:28px;font-weight:900;letter-spacing:.02em;line-height:1.3}
+header.top p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--gold-soft);color:var(--gold);font-size:13px;font-weight:700}
+.layout{display:grid;grid-template-columns:240px 1fr;gap:28px;align-items:start}
+@media (max-width:820px){.layout{grid-template-columns:1fr}}
+
+/* route-style stepper: Nagoya → Dubai */
+nav.route{position:sticky;top:calc(16px + env(safe-area-inset-top,0px))}
+nav.route ol{list-style:none;margin:0;padding:0;position:relative}
+nav.route ol::before{content:"";position:absolute;left:15px;top:16px;bottom:16px;width:2px;background:var(--line)}
+nav.route .fill{position:absolute;left:15px;top:16px;width:2px;background:var(--teal);transition:height .5s ease}
+nav.route li{position:relative}
+nav.route button{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:8px 0;cursor:pointer;border-radius:8px}
+nav.route button:disabled{cursor:not-allowed;opacity:.45}
+nav.route .dot{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:2px solid var(--line);font-weight:700;font-size:14px;position:relative;z-index:1}
+nav.route li.done .dot{background:var(--teal);border-color:var(--teal);color:var(--surface)}
+nav.route li.cur .dot{border-color:var(--teal);color:var(--teal)}
+nav.route .lbl{font-weight:700;line-height:1.35}
+nav.route .lbl small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+nav.route .end{margin:10px 0 0 46px;font-size:12px;color:var(--muted)}
+@media (max-width:820px){
+  nav.route{position:static}
+  nav.route ol{display:flex;gap:4px;overflow-x:auto}
+  nav.route ol::before,nav.route .fill,nav.route .end{display:none}
+  nav.route button{flex-direction:column;gap:4px;padding:4px 6px;min-width:64px;text-align:center}
+  nav.route .lbl small{display:none}
+  nav.route .lbl{font-size:12px}
+}
+
+main section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px}
+@media (max-width:560px){main section{padding:20px 16px}}
+h2{margin:0 0 6px;font-size:22px;font-weight:900}
+.lead{margin:0 0 22px;color:var(--muted);max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+select,input[type=text],textarea{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:160px}
+textarea{width:100%;resize:vertical;line-height:1.8;font-size:14px}
+.btn{border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer;background:var(--teal);color:var(--surface)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--teal);border:1px solid var(--teal)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.note{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto;margin-top:22px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:500}
+td .sub{display:block;color:var(--muted);font-size:12px}
+.tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-pending{background:var(--sunk);color:var(--muted)}
+.t-approved{background:var(--gold-soft);color:var(--gold)}
+.t-sent{background:var(--teal-soft);color:var(--teal)}
+.t-booked,.t-replied{background:var(--teal);color:var(--surface)}
+.t-optout,.t-skip{background:var(--red-soft);color:var(--red)}
+.searching{margin-top:22px;padding:16px;border-radius:10px;background:var(--sunk);font-size:14px}
+.searching li{color:var(--muted)} .searching li.ok{color:var(--ink)}
+.searching ul{margin:6px 0 0;padding-left:20px}
+
+.card{border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px;background:var(--surface)}
+.card.approved{border-color:var(--gold);box-shadow:inset 4px 0 0 var(--gold)}
+.card header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.card h3{margin:0;font-size:17px}
+.subjects{margin:12px 0;display:grid;gap:6px}
+.subjects label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
+.mail{white-space:pre-wrap;font-size:14px;line-height:1.85;background:var(--sunk);border-radius:8px;padding:14px 16px;margin:0;max-height:420px;overflow:auto}
+.foot{white-space:pre-wrap;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.think{color:var(--muted);font-size:14px}
+.think::after{content:"";display:inline-block;width:1em;animation:dots 1.2s steps(4) infinite;text-align:left}
+@keyframes dots{0%{content:""}25%{content:"．"}50%{content:"．．"}75%{content:"．．．"}}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.toggle button{background:transparent;border:0;padding:7px 14px;cursor:pointer;font-size:13px}
+.toggle button[aria-pressed=true]{background:var(--teal);color:var(--surface);font-weight:700}
+details{margin-top:14px} summary{cursor:pointer;font-size:14px;color:var(--teal);font-weight:700}
+
+.meter{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0 18px}
+.meter div{font-size:13px;color:var(--muted)}
+.meter b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.3}
+.log{list-style:none;margin:18px 0 0;padding:0;font-size:14px}
+.log li{display:grid;grid-template-columns:64px 1fr auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.log time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.event{border-left:3px solid var(--teal);padding:10px 16px;margin-top:14px;background:var(--sunk);border-radius:0 8px 8px 0}
+.event.stop{border-left-color:var(--red)}
+.event.fu{border-left-color:var(--gold)}
+.event p{margin:4px 0 0;font-size:14px}
+.event blockquote{margin:8px 0 0;padding:8px 12px;background:var(--surface);border-radius:6px;font-size:14px}
+.slots{display:flex;flex-wrap:wrap;gap:8px}
+.slot{border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+.slot[aria-pressed=true]{background:var(--teal);color:var(--surface);border-color:var(--teal);font-weight:700}
+.slot:disabled{opacity:.45;cursor:not-allowed}
+.booking{border:2px solid var(--teal);border-radius:14px;padding:22px;margin-top:28px}
+@media (max-width:560px){.booking{padding:16px}}
+.empty{padding:28px;text-align:center;color:var(--muted);background:var(--sunk);border-radius:10px;margin-top:18px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>法人営業AIエージェント デモ</h1>
+      <p>リサーチから送信、返信対応までの流れを、架空の企業で一通り体験できます。</p>
+    </div>
+    <span class="badge">メールは実際には送信されません</span>
+  </header>
+  <div class="layout">
+    <nav class="route" aria-label="手順">
+      <ol id="steps"><span class="fill" id="fill"></span></ol>
+      <p class="end">名古屋からドバイ、そして世界へ</p>
+    </nav>
+    <main id="main" aria-live="polite"></main>
+  </div>
+</div>
+
+<script>
+/* ---------- データ（すべて架空） ---------- */
+const SENDER = {name:"吉田", company:"JWDルナトラベル", address:"【本社】Building A3, Dubai South, Dubai, UAE ／【日本支社】東京都港区東新橋2-9-7 YAHATA汐留ビル5F", phone:"+971 50 989 1345", email:"jwdgroup.support@gmail.com"};
+const BOOKING_URL = "https://sample-global.example/booking";
+const COMPANIES = {
+  "食品":[
+    {id:"f1",name:"青葉みそ醸造株式会社",product:"味噌・醤油",overseas:"台湾へ一部輸出",news:"減塩味噌の新商品を発売",email:"info@aoba-miso.example"},
+    {id:"f2",name:"東雲製菓株式会社",product:"和菓子・焼き菓子",overseas:"なし",news:"創業70周年",email:"contact@shinonome-seika.example"},
+    {id:"f3",name:"金城茶園株式会社",product:"抹茶・緑茶",overseas:"欧州へ輸出実績あり",news:"有機JAS認証を取得",email:"sales@kinjo-chaen.example"},
+    {id:"f4",name:"矢作フーズ株式会社",product:"業務用冷凍食品",overseas:"不明",news:"新工場が稼働",email:"",form:"https://yahagi-foods.example/contact"}
+  ],
+  "建設":[
+    {id:"c1",name:"白鷺建設株式会社",product:"工場・物流施設の施工",overseas:"なし",news:"大型物流センターを竣工",email:"info@shirasagi-kensetsu.example"},
+    {id:"c2",name:"中部テクノ建材株式会社",product:"高断熱の外装パネル",overseas:"東南アジアへ試験出荷",news:"遮熱パネルで特許取得",email:"contact@chubu-techno.example"},
+    {id:"c3",name:"堀川ハウジング株式会社",product:"木造住宅・リフォーム",overseas:"なし",news:"施工技術者の育成に注力",email:"info@horikawa-housing.example"},
+    {id:"c4",name:"葵設備工業株式会社",product:"空調・給排水設備",overseas:"不明",news:"省エネ空調の導入事例を公開",email:"",form:"https://aoi-setsubi.example/inquiry"}
+  ],
+  "製造":[
+    {id:"m1",name:"鳴海精密株式会社",product:"自動車部品の精密切削",overseas:"米国へ間接輸出",news:"EV向け部品の量産を開始",email:"info@narumi-seimitsu.example"},
+    {id:"m2",name:"熱田バルブ製作所株式会社",product:"産業用バルブ",overseas:"中国・タイへ輸出",news:"耐熱バルブの新シリーズ",email:"sales@atsuta-valve.example"},
+    {id:"m3",name:"尾張樹脂工業株式会社",product:"樹脂成形品",overseas:"なし",news:"リサイクル樹脂の採用を拡大",email:"contact@owari-jushi.example"},
+    {id:"m4",name:"千種工機株式会社",product:"省力化装置",overseas:"不明",news:"協働ロボットとの連携を発表",email:"",form:"https://chikusa-koki.example/contact"}
+  ]
+};
+const ANGLE = {
+  "食品":{cost:"原材料やエネルギーの仕入れコストは上がる一方で、国内の消費は人口減少とともに縮んでいます。",
+    benefit:p=>`日本食や日本ブランドへの関心が高く、食料の多くを輸入に頼る地域でもあります。ハラール対応の可否も含めて、${p}がどの市場で受け入れられるかを具体的に見極められます。`,
+    subjects:c=>[`円安下でも利益を守る「ドル建て売上」のつくり方（${c.name}様）`,`${c.product}を中東・アフリカへ届ける道筋のご相談`,`ドバイ1拠点で複数地域の需要を確かめる市場調査のご案内`]},
+  "建設":{cost:"資材価格の高騰が続くなか、国内では人口減少で新規案件の先細りが見えてきています。",
+    benefit:p=>`中東では大規模なインフラや都市開発が続き、日本の施工品質や技術への評価も高い地域です。${p}の強みが、どの国のどんな案件で求められているかを現地で確かめられます。`,
+    subjects:c=>[`資材高・円安のなかで「海外案件」を持つという選択肢（${c.name}様）`,`中東の開発需要と${c.product}の接点についてのご相談`,`ドバイ拠点の市場調査で、海外案件の可能性を一度に確認`]},
+  "製造":{cost:"円安は輸出には追い風ですが、原材料や電力の価格上昇が利益を圧迫し、国内の需要も伸び悩んでいます。",
+    benefit:p=>`ドバイは物流と再輸出の拠点として発達しており、産業化が進む中東・アフリカへ製品が流れていく入口です。${p}がどの地域で価格と品質の両面から選ばれうるかを確かめられます。`,
+    subjects:c=>[`円安を追い風に変える、ドル建ての販路づくり（${c.name}様）`,`${c.product}の新たな輸出先を中東・アフリカで探るご提案`,`ドバイ経由で世界市場の反応を一度に確かめる市場調査`]}
+};
+function fallbackDraft(c, ind){
+  const a = ANGLE[ind];
+  const body = `${c.name}
+ご担当者様
+
+突然のご連絡失礼いたします。ドバイに本社を置く日本人経営の会社、${SENDER.company}の${SENDER.name}と申します。
+${c.news}とのこと、${c.product}に取り組む御社の姿勢に惹かれ、ご連絡いたしました。
+
+円安が長引くなか、${a.cost}円だけで売上を立てる構造は、為替が動くたびに利益が揺さぶられやすい状態です。
+
+だからこそ、海外で「ドルで稼ぐ」売上を持つことが、守りにも攻めにもなると考えています。とはいえ、国ごとに一から調査するのは時間も費用もかかります。
+
+そこでご提案したいのが、ドバイでの市場調査です。ドバイには世界中から人とビジネスが集まり、中東・アフリカ・南アジア・欧州をつなぐハブとして機能しています。一つの拠点で、複数地域の反応をまとめて確かめられます。
+
+${a.benefit(c.product)}
+
+まずは30分ほど、オンラインで調査の進め方をご説明させていただけないでしょうか。
+平日14時〜16時の枠から、ご都合のよい日時を下記よりお選びいただけます。
+
+▼面談のご予約（平日14:00〜16:00・30分）
+${BOOKING_URL}`;
+  const followup = `${c.name}
+ご担当者様
+
+先日、ドバイでの市場調査についてご連絡した${SENDER.company}の${SENDER.name}です。
+「いきなり海外は早い」とお感じの企業様ほど、まず一拠点で需要の有無だけを確かめる進め方を選ばれています。${c.product}の業界向けにまとめた簡単な資料もございますので、ご関心があればお送りいたします。
+面談をご希望の場合は、下記より平日14時〜16時の枠でお申し込みいただけます。
+
+▼面談のご予約
+${BOOKING_URL}`;
+  return {subjects:a.subjects(c), body, followup};
+}
+const FOOTER = `――――――――――――――――
+${SENDER.name}
+${SENDER.company}
+${SENDER.address}
+TEL: ${SENDER.phone}  Mail: ${SENDER.email}
+――――――――――――――――
+今後のご案内が不要な場合は、お手数ですが本メールに「配信停止」とご返信ください。`;
+
+/* ---------- 状態 ---------- */
+const S = {step:1, maxStep:1, industry:"食品", region:"愛知県", companies:[], drafts:{}, mode:"ai",
+  selfInfo:"ドバイ現地での市場調査代行（現地バイヤーへのヒアリング、展示会の視察、競合商品の価格調査）。調査結果は日本語レポートでご報告。",
+  log:[], suppression:[], events:[], bookings:[], bk:null, advanced:false, searching:null, sending:false};
+let sample = null;
+(async()=>{ try{ sample = await window.claude?.use?.("sample") ?? null; }catch{ sample=null; } if(!sample) S.mode="template"; if(S.step===2) render(); })();
+
+const STEPS=[["リストアップ","業界と地域で企業を探す"],["下書き作成","業界別にメールを書く"],["確認・承認","人がチェックしてOKを出す"],["送信","上限と間隔を守って送る"],["面談・フォロー","申請受付と返信に対応"]];
+const esc = s => String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const $ = s => document.querySelector(s);
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+const now = () => new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+const sendable = () => S.companies.filter(c=>c.email);
+const STATUS_LABEL={pending:"確認待ち",approved:"送信OK",sent:"送信済み",replied:"返信あり",booked:"面談申請",optout:"配信停止",skip:"アドレスなし"};
+const tag = st => `<span class="tag t-${st}">${STATUS_LABEL[st]}</span>`;
+
+function go(n){ if(n<=S.maxStep){ S.step=n; render(); $("#main").scrollIntoView({block:"start",behavior:"smooth"}); } }
+function unlock(n){ S.maxStep=Math.max(S.maxStep,n); }
+
+function renderSteps(){
+  const ol=$("#steps");
+  ol.innerHTML = `<span class="fill" id="fill"></span>` + STEPS.map(([t,s],i)=>{
+    const n=i+1, cls = n<S.step?"done":n===S.step?"cur":"";
+    return `<li class="${cls}"><button ${n>S.maxStep?"disabled":""} data-go="${n}" aria-current="${n===S.step?"step":"false"}"><span class="dot">${n<S.step?"✓":n}</span><span class="lbl">${t}<small>${s}</small></span></button></li>`;
+  }).join("");
+  const items=ol.querySelectorAll("li");
+  if(items.length){ const f=$("#fill"); const last=items[S.step-1]; f.style.height = (last.offsetTop) + "px"; }
+  ol.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(+b.dataset.go));
+}
+
+/* ---------- 1. リストアップ ---------- */
+function viewList(){
+  const s=S.searching;
+  return `<section>
+  <h2>企業をリストアップ</h2>
+  <p class="lead">業界と地域を選ぶと、エージェントがWeb検索で企業を探し、公式サイトで公開されている問い合わせ先だけを集めます。デモでは架空の企業が表示されます。</p>
+  <div class="row">
+    <label class="f">業界<select id="ind">${Object.keys(COMPANIES).map(k=>`<option ${k===S.industry?"selected":""}>${k}</option>`).join("")}</select></label>
+    <label class="f">地域<input type="text" id="reg" value="${esc(S.region)}"></label>
+    <button class="btn" id="doList" ${s?"disabled":""}>リストアップする</button>
+  </div>
+  ${s?`<div class="searching"><span class="think">検索しています</span><ul>${s.map(x=>`<li class="${x.ok?"ok":""}">${x.ok?"✓ ":""}${esc(x.t)}</li>`).join("")}</ul></div>`:""}
+  ${S.companies.length && !s ? `<div class="scroll"><table>
+    <thead><tr><th>企業名</th><th>主力製品</th><th>海外取引</th><th>最近の動き</th><th>問い合わせ先</th></tr></thead>
+    <tbody>${S.companies.map(c=>`<tr><td><b>${esc(c.name)}</b><span class="sub">${esc(S.region)}</span></td><td>${esc(c.product)}</td><td>${esc(c.overseas)}</td><td>${esc(c.news)}</td>
+    <td>${c.email?esc(c.email):`<span class="tag t-skip">アドレス非公開</span><span class="sub">フォームから手動で対応</span>`}</td></tr>`).join("")}</tbody></table></div>
+    <div class="actions"><button class="btn" data-next="2">この${sendable().length}社のメールを作る</button><span class="note">アドレスが非公開の会社は自動送信の対象から外れます。</span></div>`:""}
+  </section>`;
+}
+async function doList(){
+  S.industry=$("#ind").value; S.region=$("#reg").value.trim()||"指定なし";
+  S.companies=[]; S.drafts={}; S.log=[]; S.events=[]; S.suppression=[]; S.bookings=[]; S.bk=null; S.advanced=false; S.maxStep=1;
+  const q=[`「${S.region} ${S.industry} メーカー」を検索`,`各社の公式サイトを確認`,`事業者向けの問い合わせ先を抽出`,`海外取引の有無と最近のニュースを整理`];
+  S.searching=[]; render();
+  for(const t of q){ S.searching.push({t}); render(); await wait(650); S.searching[S.searching.length-1].ok=true; render(); }
+  await wait(300);
+  S.companies = COMPANIES[S.industry].map(c=>({...c}));
+  S.companies.forEach(c=>{ S.drafts[c.id]={status:c.email?"pending":"skip", gen:"idle", choice:0}; });
+  S.searching=null; unlock(2); render();
+}
+
+/* ---------- 2. 下書き作成 ---------- */
+function buildPrompt(c){
+  return `あなたは日本企業の海外展開を支援するコンサルティング会社の、経験豊富な法人営業担当です。
+目的は、日本の中堅・中小企業に初回メールを送り、「ドバイでの市場調査」についてのオンライン面談（30分）を獲得することです。
+
+# 相手企業
+- 業界：${S.industry}
+- 企業名：${c.name}
+- 所在地：${S.region}
+- 主力製品：${c.product}
+- 海外取引：${c.overseas}
+- 最近の動き：${c.news}
+- 担当者名：不明（宛名は「ご担当者様」）
+
+# 当社のサービス
+${S.selfInfo}
+送信者：${SENDER.company}の${SENDER.name}（ドバイに本社を置く日本人経営の会社）
+
+# 論理構成（この順番で）
+1. 現状認識：円安で輸入原材料・エネルギーコストが上がり、国内市場は人口減少で縮小。相手の業界でどう効いているかを1〜2文で。
+2. 課題提起：円だけで稼ぐ構造はリスク。海外で「ドルで稼ぐ」仕組みは守りにも攻めにもなる。
+3. 障壁への共感：国ごとに調査・展開するのは時間もコストもかかる。
+4. 解決策：ドバイには多くの国の人とビジネスが集まり、中東・アフリカ・南アジア・欧州へのハブとして機能。ドバイで市場調査すれば一拠点で複数地域の反応を一気に確かめられる。
+5. 相手への具体的メリットを1〜2点。
+6. 行動喚起：30分のオンライン面談を提案する。面談は平日14時〜16時の30分枠で、お客様が予約ページから希望日時を選んで申請する形にする。本文の最後に次の2行をそのまま入れる。
+▼面談のご予約（平日14:00〜16:00・30分）
+${BOOKING_URL}
+
+# 業界別の切り口
+食品：原材料コスト高、日本食への関心、ハラール対応、中東の食料輸入需要
+建設：資材高騰と国内案件の先細り、中東のインフラ・都市開発需要、日本の施工品質への評価
+製造：円安による価格競争力、中東・アフリカの産業化ニーズ、ドバイの物流・再輸出機能
+
+# ルール
+- 本文は400〜600字、スマホで読める短い段落。冒頭で相手企業に固有の内容に触れる。
+- 不安をあおりすぎず「機会」を軸に。「必ず」「確実に」「今だけ」などの誇大表現は使わない。
+- 具体的な統計数値や実績は書かない（出典が与えられていないため）。
+- 署名・会社情報・配信停止の案内は書かない。
+
+# 出力形式（この形式だけで出力。前置き不要）
+件名1：（為替の切り口）
+件名2：（機会の切り口）
+件名3：（ドバイの切り口）
+【本文】
+（本文）
+【フォロー】
+（3日後に送るフォローアップ。200字以内、宛名から始め、別の切り口で再提案し、最後に予約ページのURL ${BOOKING_URL} を入れる）`;
+}
+function parseDraft(t){
+  const g = re => (t.match(re)||[])[1]?.trim()||"";
+  const subjects=[g(/件名1[：:]\s*(.+)/),g(/件名2[：:]\s*(.+)/),g(/件名3[：:]\s*(.+)/)];
+  const body=g(/【本文】\s*([\s\S]*?)(?:【フォロー】|$)/);
+  const followup=g(/【フォロー】\s*([\s\S]*)$/);
+  if(!body || !subjects[0]) return null;
+  return {subjects,body,followup};
+}
+function viewDraft(){
+  const list=sendable();
+  const running=list.some(c=>S.drafts[c.id].gen==="running");
+  const allDone=list.every(c=>S.drafts[c.id].gen==="done");
+  return `<section>
+  <h2>業界別にメールを下書き</h2>
+  <p class="lead">${esc(S.industry)}業界の切り口で、円安 → ドルで稼ぐ必要性 → ドバイで一気に市場調査、という流れのメールを一社ずつ書き分けます。</p>
+  <div class="row">
+    <div class="toggle" role="group" aria-label="作成方法">
+      <button aria-pressed="${S.mode==="ai"}" data-mode="ai" ${sample?"":"disabled"}>AIがその場で書く</button>
+      <button aria-pressed="${S.mode==="template"}" data-mode="template">見本の文面で即表示</button>
+    </div>
+    <button class="btn" id="doDraft" ${running?"disabled":""}>${allDone?"もう一度作り直す":"下書きを作成する"}</button>
+  </div>
+  <p class="note">${sample?(S.mode==="ai"?"AIで書く場合、初回はClaudeの利用許可を求められます。1社あたり十数秒〜1分ほどかかります。":"見本の文面は、実際のAIの出力を想定した例です。"):"この画面ではAIによる生成が使えないため、見本の文面で表示します。"}</p>
+  <details><summary>自社のサービス内容（AIはここに書いた事実だけを使います）</summary>
+    <textarea id="selfInfo" rows="3" style="margin-top:8px">${esc(S.selfInfo)}</textarea></details>
+  ${list.map(c=>draftCard(c,false)).join("")}
+  ${allDone?`<div class="actions"><button class="btn" data-next="3">確認・承認へ進む</button></div>`:""}
+  </section>`;
+}
+function draftCard(c, review){
+  const d=S.drafts[c.id];
+  let inner="";
+  if(d.gen==="idle") inner=`<p class="note">まだ作成していません。</p>`;
+  else if(d.gen==="running") inner = d.raw?`<pre class="mail">${esc(d.raw)}</pre>`:`<p class="think">考えています</p>`;
+  else if(d.gen==="error") inner=`<p class="note">${esc(d.err)}</p>`;
+  else if(review){
+    inner = `<div class="subjects" role="radiogroup" aria-label="件名">${d.subjects.map((s,i)=>`<label><input type="radio" name="s-${c.id}" value="${i}" ${d.choice===i?"checked":""} data-choice="${c.id}"> ${esc(s)}</label>`).join("")}</div>
+    <textarea rows="14" data-body="${c.id}" aria-label="本文">${esc(d.body)}</textarea>
+    <div class="foot">${esc(FOOTER)}</div>
+    <div class="actions">
+      ${d.status==="approved"?`<button class="btn ghost sm" data-unapprove="${c.id}">承認を取り消す</button>`:`<button class="btn sm" data-approve="${c.id}">この内容で送信OK</button>`}
+      <span class="note">署名と配信停止の案内はシステムが自動で付けます。</span>
+    </div>`;
+  } else {
+    inner = `<div class="subjects">${d.subjects.map((s,i)=>`<div class="note">件名案${i+1}：<span style="color:var(--ink)">${esc(s)}</span></div>`).join("")}</div>
+    <pre class="mail">${esc(d.body)}</pre>
+    <details><summary>3日後のフォロー文</summary><pre class="mail" style="margin-top:8px">${esc(d.followup)}</pre></details>`;
+  }
+  return `<article class="card ${review&&d.status==="approved"?"approved":""}" id="card-${c.id}">
+    <header><h3>${esc(c.name)}</h3><span>${review?tag(d.status):""} <span class="note">${esc(c.email)}</span></span></header>${inner}</article>`;
+}
+async function doDraft(){
+  const ta=$("#selfInfo"); if(ta) S.selfInfo=ta.value;
+  const list=sendable();
+  list.forEach(c=>Object.assign(S.drafts[c.id],{gen:"idle",raw:"",status:"pending",choice:0}));
+  render();
+  for(const c of list){
+    const d=S.drafts[c.id];
+    d.gen="running"; render();
+    if(S.mode==="ai" && sample){
+      try{
+        const {text}=await sample(buildPrompt(c),{onText:({text})=>{ d.raw=text; const el=$(`#card-${c.id}`); if(el) el.outerHTML=draftCard(c,false); }});
+        const p=parseDraft(text);
+        if(p){ Object.assign(d,p,{gen:"done"}); }
+        else { Object.assign(d,fallbackDraft(c,S.industry),{gen:"done"}); }
+      }catch(e){
+        if(e?.code==="not_granted"){ S.mode="template"; }
+        Object.assign(d,fallbackDraft(c,S.industry),{gen:"done"});
+      }
+    } else {
+      await wait(700);
+      Object.assign(d,fallbackDraft(c,S.industry),{gen:"done"});
+    }
+    render();
+  }
+  unlock(3); render();
+}
+
+/* ---------- 3. 確認・承認 ---------- */
+function viewReview(){
+  const list=sendable();
+  const n=list.filter(c=>S.drafts[c.id].status==="approved").length;
+  const skips=S.companies.filter(c=>!c.email);
+  return `<section>
+  <h2>人が確認して、送信OKを出す</h2>
+  <p class="lead">AIのリサーチや文章には誤りが混ざることがあります。企業名や事業内容が正しいかを確かめ、必要なら本文を直してから承認してください。承認したものだけが送信されます。</p>
+  ${list.map(c=>draftCard(c,true)).join("")}
+  ${skips.map(c=>`<article class="card"><header><h3>${esc(c.name)}</h3>${tag("skip")}</header><p class="note">メールアドレスが公開されていないため自動送信しません。問い合わせフォーム（${esc(c.form)}）から手動で連絡してください。</p></article>`).join("")}
+  <div class="actions"><button class="btn" data-next="4" ${n?"":"disabled"}>承認済みの${n}通を送信へ</button>${n?"":`<span class="note">1通以上を承認すると進めます。</span>`}</div>
+  </section>`;
+}
+
+/* ---------- 4. 送信 ---------- */
+const DAILY=30;
+function viewSend(){
+  const q=sendable().filter(c=>S.drafts[c.id].status==="approved");
+  const sent=S.log.length;
+  return `<section>
+  <h2>承認済みのメールを送信</h2>
+  <p class="lead">迷惑メール扱いを防ぐため、1日の上限と送信間隔を守って1通ずつ送ります。実際の運用では1通ごとに90秒ほど空けますが、デモでは短縮しています。</p>
+  <div class="meter"><div>送信待ち<b>${q.length}</b></div><div>本日の送信<b>${sent} / ${DAILY}</b></div><div>配信停止リスト<b>${S.suppression.length}</b></div></div>
+  <button class="btn" id="doSend" ${q.length&&!S.sending?"":"disabled"}>${S.sending?"送信中…":"送信を開始"}</button>
+  ${S.log.length?`<ul class="log">${S.log.map(l=>`<li><time>${l.t}</time><span>${esc(l.subject)}<span class="note" style="display:block">${esc(l.company)} &lt;${esc(l.to)}&gt;</span></span>${tag(l.kind==="fu"?"approved":"sent")}</li>`).join("")}</ul>`:`<div class="empty">まだ送信していません。「送信を開始」を押すと、承認済みのメールから順に送ります。</div>`}
+  ${!q.length && S.log.length && !S.sending?`<div class="actions"><button class="btn" data-next="5">面談・フォローへ進む</button></div>`:""}
+  </section>`;
+}
+async function doSend(){
+  S.sending=true; render();
+  for(const c of sendable().filter(c=>S.drafts[c.id].status==="approved")){
+    const d=S.drafts[c.id];
+    await wait(1200);
+    d.status="sent"; d.sentAt=now();
+    S.log.push({t:d.sentAt,to:c.email,company:c.name,subject:d.subjects[d.choice],kind:"first"});
+    render();
+  }
+  S.sending=false; unlock(5); render();
+}
+
+/* ---------- 5. 返信・面談申請・フォロー ---------- */
+const SLOTS=["14:00","14:30","15:00","15:30"];
+const slotEnd=s=>({"14:00":"14:30","14:30":"15:00","15:00":"15:30","15:30":"16:00"}[s]);
+function nextWeekdays(n){ const out=[]; const d=new Date(); d.setHours(0,0,0,0); while(out.length<n){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w!==0&&w!==6) out.push(new Date(d)); } return out; }
+const DAYS=nextWeekdays(5);
+const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const dayLabel=k=>{const d=DAYS.find(x=>dayKey(x)===k);return d?d.toLocaleDateString("ja-JP",{month:"numeric",day:"numeric",weekday:"short"}):k;};
+const isTaken=(k,s)=>S.bookings.some(b=>b.day===k&&b.slot===s);
+const bookable=()=>sendable().filter(c=>S.drafts[c.id].status==="sent");
+
+function addBooking(c,day,slot,name,note,auto){
+  const d=S.drafts[c.id];
+  d.status="booked";
+  S.bookings.push({id:c.id,company:c.name,day,slot,name:name||"ご担当者",note:note||""});
+  S.events.push({cls:"",title:`${c.name}から面談申請が入りました`,
+    text:`${dayLabel(day)} ${slot}〜${slotEnd(slot)}（オンライン30分）。フォロー送信を止め、お客様には受付確認メールを、担当者には通知を送りました。${auto?"":"（お客様の画面から申請）"}`,
+    quote:note?`ご相談内容：${note}`:""});
+}
+function viewBooking(){
+  const list=bookable();
+  if(!S.bk || !list.some(c=>c.id===S.bk.company)) S.bk={company:list[0]?.id||"",day:null,slot:null,name:S.bk?.name||"",note:S.bk?.note||"",done:S.bk?.done||null};
+  const b=S.bk;
+  return `<div class="booking">
+    <h3 style="margin:0 0 4px">お客様の画面：面談のご予約</h3>
+    <p class="note" style="margin:0 0 16px">メール本文の予約リンクを開くと表示されるページです。お客様の立場で申請してみてください。</p>
+    ${b.done?`<div class="event"><b>面談の申請を受け付けました</b><p>${esc(b.done)}</p></div>`:""}
+    ${list.length?`
+    <label class="f" style="max-width:320px">（デモ用）どの会社として申請するか
+      <select id="bkCo">${list.map(c=>`<option value="${c.id}" ${c.id===b.company?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+    <p class="note" style="margin:18px 0 6px">ご希望の日にち</p>
+    <div class="slots">${DAYS.map(d=>{const k=dayKey(d);const full=SLOTS.every(s=>isTaken(k,s));return `<button class="slot" data-day="${k}" aria-pressed="${b.day===k}" ${full?"disabled":""}>${dayLabel(k)}</button>`}).join("")}</div>
+    <p class="note" style="margin:16px 0 6px">ご希望の時間（14:00〜16:00・各30分）</p>
+    <div class="slots">${SLOTS.map(s=>{const t=b.day&&isTaken(b.day,s);return `<button class="slot" data-slot="${s}" aria-pressed="${b.slot===s}" ${!b.day||t?"disabled":""}>${s}〜${slotEnd(s)}${t?"（予約済み）":""}</button>`}).join("")}</div>
+    <div class="row" style="margin-top:16px">
+      <label class="f">お名前<input type="text" id="bkName" value="${esc(b.name)}" placeholder="例：鈴木 一郎"></label>
+      <label class="f" style="flex:1;min-width:220px">ご相談内容（任意）<input type="text" id="bkNote" value="${esc(b.note)}" placeholder="例：中東向けの販路に関心があります"></label>
+    </div>
+    <div class="actions"><button class="btn" id="doBook" ${b.day&&b.slot&&b.name.trim()?"":"disabled"}>面談を申請する</button>
+      <span class="note">${b.day&&b.slot?`${dayLabel(b.day)} ${b.slot}〜${slotEnd(b.slot)} で申請します`:"日にちと時間を選んでください"}</span></div>`
+    :`<p class="note">申請できる送信先がありません（すべて申請済み・配信停止済みです）。</p>`}
+  </div>`;
+}
+function viewFollow(){
+  const rows=sendable().filter(c=>["sent","replied","optout","booked"].includes(S.drafts[c.id].status));
+  return `<section>
+  <h2>面談申請と返信に対応する</h2>
+  <p class="lead">メールの予約リンクから、お客様が平日14時〜16時の30分枠で面談を申請できます。申請が入った相手と「配信停止」と返ってきた相手にはフォローを止め、3日たって反応がない相手にだけ別の切り口のフォローを送ります。</p>
+  <div class="scroll"><table><thead><tr><th>企業名</th><th>送信</th><th>状態</th></tr></thead>
+  <tbody>${rows.map(c=>{const d=S.drafts[c.id];const bk=S.bookings.find(x=>x.id===c.id);return `<tr><td><b>${esc(c.name)}</b><span class="sub">${esc(c.email)}</span></td><td>${d.sentAt}${d.fu?`<span class="sub">フォロー ${d.fu}</span>`:""}</td><td>${tag(d.status)}${bk?`<span class="sub">${dayLabel(bk.day)} ${bk.slot}〜${slotEnd(bk.slot)}</span>`:""}</td></tr>`}).join("")}</tbody></table></div>
+  ${S.bookings.length?`<h3 style="margin:26px 0 0;font-size:17px">面談申請の一覧</h3><div class="scroll" style="margin-top:8px"><table><thead><tr><th>日時</th><th>企業名</th><th>お名前</th><th>ご相談内容</th></tr></thead>
+    <tbody>${S.bookings.slice().sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot)).map(b=>`<tr><td><b>${dayLabel(b.day)}</b><span class="sub">${b.slot}〜${slotEnd(b.slot)}</span></td><td>${esc(b.company)}</td><td>${esc(b.name)}</td><td>${esc(b.note)||"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
+  <div class="actions"><button class="btn" id="doAdvance" ${S.advanced?"disabled":""}>3日後に進める</button><span class="note">時間を進めて、申請・返信のチェックとフォロー送信を実行します。</span></div>
+  ${S.events.map(e=>`<div class="event ${e.cls}"><b>${esc(e.title)}</b><p>${esc(e.text)}</p>${e.quote?`<blockquote>${esc(e.quote)}</blockquote>`:""}</div>`).join("")}
+  ${viewBooking()}
+  ${S.advanced?`<div class="actions"><button class="btn ghost" id="restart">別の業界で最初から試す</button></div>`:""}
+  </section>`;
+}
+function doBook(){
+  const b=S.bk; const c=S.companies.find(x=>x.id===b.company);
+  if(!c||!b.day||!b.slot||isTaken(b.day,b.slot)) return;
+  addBooking(c,b.day,b.slot,b.name.trim(),b.note.trim(),false);
+  b.done=`${c.name} ${b.name.trim()} 様／${dayLabel(b.day)} ${b.slot}〜${slotEnd(b.slot)}。確認メールをお送りしました（デモのため実際には送信されません）。`;
+  b.day=null; b.slot=null; b.note="";
+  render();
+}
+async function doAdvance(){
+  S.advanced=true;
+  const rows=bookable();
+  S.events.push({cls:"",title:"受信箱と予約を確認しています",text:"送信先からの返信と面談申請を探しています…"}); render(); await wait(900); S.events.pop();
+  rows.forEach((c,i)=>{
+    const d=S.drafts[c.id];
+    if(i===0){
+      let day=null,slot=null;
+      for(const x of DAYS.slice(1)){ const k=dayKey(x); const s=SLOTS.find(s=>!isTaken(k,s)); if(s){day=k;slot=s;break;} }
+      if(day) addBooking(c,day,slot,"",`中東には以前から関心がありました。${c.product}が通用するか知りたいです。`,true);
+    } else if(i===1){
+      d.status="optout"; S.suppression.push(c.email);
+      S.events.push({cls:"stop",title:`${c.name}から配信停止の依頼`,text:"配信停止リストに登録しました。今後このアドレスには、どのリストからも送信されません。",quote:"配信停止"});
+    } else {
+      d.fu=now();
+      S.log.push({t:d.fu,to:c.email,company:c.name,subject:"Re: "+d.subjects[d.choice],kind:"fu"});
+      S.events.push({cls:"fu",title:`${c.name}へフォローを送信`,text:"3日間反応がなかったため、別の切り口のフォロー文を送りました。",quote:d.followup});
+    }
+  });
+  if(!rows.length) S.events.push({cls:"",title:"新しい返信はありません",text:"フォロー対象の送信先は残っていません。"});
+  render();
+}
+/* ---------- 描画 ---------- */
+function render(){
+  renderSteps();
+  const v=[null,viewList,viewDraft,viewReview,viewSend,viewFollow][S.step]();
+  $("#main").innerHTML=v;
+  const m=$("#main");
+  m.querySelector("#doList")?.addEventListener("click",doList);
+  m.querySelector("#doDraft")?.addEventListener("click",doDraft);
+  m.querySelector("#doSend")?.addEventListener("click",doSend);
+  m.querySelector("#doAdvance")?.addEventListener("click",doAdvance);
+  m.querySelector("#doBook")?.addEventListener("click",doBook);
+  m.querySelector("#bkCo")?.addEventListener("change",e=>{S.bk.company=e.target.value;S.bk.done=null;render();});
+  m.querySelectorAll("[data-day]").forEach(b=>b.addEventListener("click",()=>{S.bk.day=b.dataset.day;S.bk.slot=null;S.bk.done=null;render();}));
+  m.querySelectorAll("[data-slot]").forEach(b=>b.addEventListener("click",()=>{S.bk.slot=b.dataset.slot;render();}));
+  const syncBtn=()=>{const btn=m.querySelector("#doBook"); if(btn) btn.disabled=!(S.bk.day&&S.bk.slot&&S.bk.name.trim());};
+  m.querySelector("#bkName")?.addEventListener("input",e=>{S.bk.name=e.target.value;syncBtn();});
+  m.querySelector("#bkNote")?.addEventListener("input",e=>{S.bk.note=e.target.value;});
+  m.querySelector("#restart")?.addEventListener("click",()=>{S.companies=[];S.maxStep=1;S.step=1;S.log=[];S.events=[];S.suppression=[];S.bookings=[];S.bk=null;S.advanced=false;render();});
+  m.querySelectorAll("[data-next]").forEach(b=>b.addEventListener("click",()=>{unlock(+b.dataset.next);go(+b.dataset.next);}));
+  m.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{S.mode=b.dataset.mode;render();}));
+  m.querySelector("#selfInfo")?.addEventListener("input",e=>S.selfInfo=e.target.value);
+  m.querySelectorAll("[data-choice]").forEach(r=>r.addEventListener("change",()=>{S.drafts[r.dataset.choice].choice=+r.value;}));
+  m.querySelectorAll("[data-body]").forEach(t=>t.addEventListener("input",()=>{S.drafts[t.dataset.body].body=t.value;}));
+  m.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>{S.drafts[b.dataset.approve].status="approved";render();}));
+  m.querySelectorAll("[data-unapprove]").forEach(b=>b.addEventListener("click",()=>{S.drafts[b.dataset.unapprove].status="pending";render();}));
+}
+render();
+</script>
+</body>
+</html>
